@@ -21,7 +21,7 @@
     var drv = '-'; try { if (window.GodotAudio) drv = GodotAudio.driver === window.GodotAudioWorklet ? 'WK' : (GodotAudio.driver === window.GodotAudioScript ? 'SP' : '?'); } catch (e) {}
     var wkn = '?'; try { wkn = (window.GodotAudioWorklet && GodotAudioWorklet.worklet) ? 'on' : 'null'; } catch (e) {}
     var an2 = window.__phiSPAn; if (an2) { try { var ab = new Uint8Array(an2.fftSize); an2.getByteTimeDomainData(ab); var mx = 0; for (var ii = 0; ii < ab.length; ii++) { var dd = ab[ii] - 128; if (dd < 0) dd = -dd; if (dd > mx) mx = dd; } var pk = mx / 128; if (pk > (window.__phiOutMax || 0)) window.__phiOutMax = pk; } catch (e) {} }
-    if (b) b.textContent = 'CTX: ' + (c ? (c.state + ' @' + c.sampleRate) : 'none') + (window.__phiMaxStall ? ' STALL ' + window.__phiMaxStall : '') + ' SP:' + ((window.GodotAudioScript && GodotAudioScript.script) ? 'on' : 'null') + (window.__phiSPReq ? ' REQ' + window.__phiSPReq : '') + ' DRV:' + drv + ' WKn:' + wkn + ' OUT:' + (window.__phiOutMax ? window.__phiOutMax.toFixed(2) : '-');
+    if (b) b.textContent = 'CTX: ' + (c ? (c.state + ' @' + c.sampleRate) : 'none') + (window.__phiMaxStall ? ' STALL ' + window.__phiMaxStall : '') + ' SP:' + ((window.GodotAudioScript && GodotAudioScript.script) ? 'on' : 'null') + (window.__phiSPReq ? ' REQ' + window.__phiSPReq : '') + ' DRV:' + drv + ' WKn:' + wkn + ' OUT:' + (window.__phiOutMax ? window.__phiOutMax.toFixed(2) : '-') + ' CSP:' + (c ? typeof c.createScriptProcessor : '-') + ' AW:' + (c ? typeof c.audioWorklet : '-');
   }
   var lastTick = Date.now();
   setInterval(function () {
