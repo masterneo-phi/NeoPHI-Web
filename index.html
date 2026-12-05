@@ -287,7 +287,7 @@ const engine = new Engine(GODOT_CONFIG);
   function nudge() { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }
   window.addEventListener('orientationchange', function () { setTimeout(nudge, 60); setTimeout(nudge, 400); });
   var lw = window.innerWidth, lh = window.innerHeight, polls = 0;
-  var iv = setInterval(function () { polls++; if (window.innerWidth !== lw || window.innerHeight !== lh) { lw = window.innerWidth; lh = window.innerHeight; nudge(); } if (polls > 30) clearInterval(iv); }, 500);
+  var iv = setInterval(function () { polls++; var cv = document.getElementById('canvas'); var stuck = false; if (cv && cv.width > 0 && cv.height > 0) { stuck = (window.innerWidth < window.innerHeight) !== (cv.width < cv.height); } if (window.innerWidth !== lw || window.innerHeight !== lh) { lw = window.innerWidth; lh = window.innerHeight; nudge(); } else if (stuck) { nudge(); } if (polls > 40) clearInterval(iv); }, 500);
 })();
 </script>
 </body>
