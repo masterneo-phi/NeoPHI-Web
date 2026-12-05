@@ -17,7 +17,7 @@
     var c = window.__phiCtx;
     if (c && c.state !== 'running') { var p = c.resume(); if (p) p.catch(function () {}); }
     var b = document.getElementById('phi-ctx-badge');
-    if (b) b.textContent = 'CTX: ' + (c ? (c.state + ' @' + c.sampleRate) : 'none') + (window.__phiMaxStall ? ' STALL ' + window.__phiMaxStall : '');
+    if (b) b.textContent = 'CTX: ' + (c ? (c.state + ' @' + c.sampleRate) : 'none') + (window.__phiMaxStall ? ' STALL ' + window.__phiMaxStall : '') + ' SP:' + ((window.GodotAudioScript && GodotAudioScript.script) ? 'on' : 'null') + (window.__phiSPReq ? ' REQ' + window.__phiSPReq : '');
   }
   var lastTick = Date.now();
   setInterval(function () {
