@@ -282,6 +282,14 @@ const engine = new Engine(GODOT_CONFIG);
   });
 })();
 </script>
+<script id="phi-resize-nudge">
+(function () {
+  function nudge() { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }
+  window.addEventListener('orientationchange', function () { setTimeout(nudge, 60); setTimeout(nudge, 400); });
+  if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { setTimeout(nudge, 120); });
+  window.addEventListener('load', function () { setTimeout(nudge, 300); setTimeout(nudge, 1200); setTimeout(nudge, 2500); });
+})();
+</script>
 </body>
 </html>
 
