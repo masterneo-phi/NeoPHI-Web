@@ -190,7 +190,10 @@ def main():
 
     ctx = None
     if args.cert:
-        ctx = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        # PROTOCOL_TLS_SERVER は Python 3.5.2+。古い環境向けに
+        # フォールバックを用意する。
+        proto = getattr(ssl, "PROTOCOL_TLS_SERVER", ssl.PROTOCOL_TLS)
+        ctx = ssl.SSLContext(proto)
         ctx.load_cert_chain(args.cert, args.key or args.cert)
     log("listening on %d (%s) -> %s:%d" % (
         args.listen, "wss" if ctx else "ws", target[0], target[1]))
