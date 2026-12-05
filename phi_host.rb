@@ -194,8 +194,9 @@ def http_handle(sock, request_line, root)
   ext = File.extname(full).downcase
   type = MIME[ext] || "application/octet-stream"
   size = File.size(full)
+  cache = (ext == ".html" || ext == ".js") ? "Cache-Control: no-store\r\n" : ""
   sock.write("HTTP/1.0 200 OK\r\nContent-Type: #{type}\r\n" \
-             "Content-Length: #{size}\r\nConnection: close\r\n\r\n")
+             "#{cache}Content-Length: #{size}\r\nConnection: close\r\n\r\n")
   File.open(full, "rb") do |f|
     while (chunk = f.read(65536))
       sock.write(chunk)
