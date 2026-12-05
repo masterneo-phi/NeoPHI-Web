@@ -21,6 +21,7 @@
 # Defaults: port 8000, target 127.0.0.1:20017, ports 20017..20099.
 
 require "socket"
+require "thread"
 require "digest/sha1"
 require "base64"
 
