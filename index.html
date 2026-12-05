@@ -17,8 +17,18 @@
     var c = window.__phiCtx;
     if (c && c.state !== 'running') { var p = c.resume(); if (p) p.catch(function () {}); }
     var b = document.getElementById('phi-ctx-badge');
-    if (b) b.textContent = 'CTX: ' + (c ? (c.state + ' @' + c.sampleRate) : 'none');
+    if (b) b.textContent = 'CTX: ' + (c ? (c.state + ' @' + c.sampleRate) : 'none') + (window.__phiMaxStall ? ' STALL ' + window.__phiMaxStall : '');
   }
+  var lastTick = Date.now();
+  setInterval(function () {
+    var now = Date.now(); var gap = now - lastTick; lastTick = now;
+    if (gap > 3000) {
+      var s = (gap / 1000).toFixed(1) + 's';
+      if (!window.__phiMaxStall || gap > window.__phiMaxStallMs) { window.__phiMaxStall = s; window.__phiMaxStallMs = gap; }
+      var b = document.getElementById('phi-ctx-badge');
+      if (b && b.textContent.indexOf('STALL') < 0) b.textContent += ' STALL ' + window.__phiMaxStall;
+    }
+  }, 250);
   document.addEventListener('DOMContentLoaded', function () {
     var b = document.createElement('div');
     b.id = 'phi-ctx-badge';
@@ -143,7 +153,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":62559048,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":62559112,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
