@@ -1,6 +1,28 @@
 <!DOCTYPE html>
 <html lang="en">
 	<head>
+<script id="phi-ctx-capture">
+(function () {
+  var Orig = window.AudioContext || window.webkitAudioContext;
+  if (!Orig) return;
+  function Wrapped() {
+    var ctx = new (Function.prototype.bind.apply(Orig, [null].concat([].slice.call(arguments))))();
+    window.__phiCtx = ctx;
+    return ctx;
+  }
+  Wrapped.prototype = Orig.prototype;
+  if (window.AudioContext) window.AudioContext = Wrapped;
+  if (window.webkitAudioContext) window.webkitAudioContext = Wrapped;
+  function kick() {
+    var c = window.__phiCtx;
+    if (c && c.state !== 'running') { var p = c.resume(); if (p) p.catch(function () {}); }
+  }
+  ['pointerdown', 'touchend', 'mousedown', 'keydown'].forEach(function (ev) {
+    document.addEventListener(ev, kick, { passive: true, capture: true });
+  });
+})();
+</script>
+
 		<meta charset="utf-8">
 		<meta name="viewport" content="width=device-width, user-scalable=no, initial-scale=1.0">
 		<title>NeoPHI</title>
