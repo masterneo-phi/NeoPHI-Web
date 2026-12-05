@@ -4,7 +4,7 @@
 // Incrementing CACHE_VERSION will kick off the install event and force
 // previously cached resources to be updated from the network.
 /** @type {string} */
-const CACHE_VERSION = '1796482988|6861169';
+const CACHE_VERSION = '1796483190|6809371';
 /** @type {string} */
 const CACHE_PREFIX = 'NeoPHI-sw-cache-';
 const CACHE_NAME = CACHE_PREFIX + CACHE_VERSION;
