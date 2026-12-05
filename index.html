@@ -157,7 +157,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":1,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":62559784,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":62559256,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
@@ -280,14 +280,6 @@ const engine = new Engine(GODOT_CONFIG);
   ['pointerdown', 'touchend', 'mousedown'].forEach(function (ev) {
     document.addEventListener(ev, unlock, { passive: true });
   });
-})();
-</script>
-<script id="phi-resize-nudge">
-(function () {
-  function nudge() { try { window.dispatchEvent(new Event('resize')); } catch (e) {} }
-  window.addEventListener('orientationchange', function () { setTimeout(nudge, 60); setTimeout(nudge, 400); });
-  var lw = window.innerWidth, lh = window.innerHeight, polls = 0;
-  var iv = setInterval(function () { polls++; var cv = document.getElementById('canvas'); var stuck = false; if (cv && cv.width > 0 && cv.height > 0) { stuck = (window.innerWidth < window.innerHeight) !== (cv.width < cv.height); } if (window.innerWidth !== lw || window.innerHeight !== lh) { lw = window.innerWidth; lh = window.innerHeight; nudge(); } else if (stuck) { nudge(); } if (polls > 40) clearInterval(iv); }, 500);
 })();
 </script>
 </body>
