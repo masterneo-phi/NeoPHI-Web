@@ -93,26 +93,41 @@ def read_http_request(sock)
   data = ""
   until data.include?("\r\n\r\n")
     chunk = sock.recv(4096)
-    return [nil, ""] if chunk.nil? || chunk.empty?
+    return [nil, "", ""] if chunk.nil? || chunk.empty?
     data += chunk
-    return [nil, ""] if data.length > 65536
+    return [nil, "", ""] if data.length > 65536
   end
   head, leftover = data.split("\r\n\r\n", 2)
+  lines = head.split("\r\n")
   headers = {}
-  head.split("\r\n")[1, 999].each do |line|
+  lines[1, lines.length - 1].each do |line|
     if line.include?(":")
       k, v = line.split(":", 2)
       headers[k.strip.downcase] = v.strip
     end
   end
-  [headers, leftover || ""]
+  [headers, leftover || "", lines[0] || ""]
 end
 
-def handle_client(sock, addr, target_host, target_port)
-  headers, leftover = read_http_request(sock)
+def handle_client(sock, addr, target_host, target_port, ports_lo, ports_hi)
+  headers, leftover, request_line = read_http_request(sock)
   if headers.nil? || !headers.key?("sec-websocket-key")
     sock.close rescue nil
     return
+  end
+  # Gateway routing: /<dm-host>/<dm-port>, "/" = default target.
+  path = (request_line.split(" ")[1] || "/").split("?")[0]
+  parts = path.split("/").reject { |s| s.empty? }
+  if parts.length == 2
+    cand_port = parts[1].to_i
+    if cand_port >= ports_lo && cand_port <= ports_hi
+      target_host = parts[0]
+      target_port = cand_port
+    else
+      log("rejected dial to #{parts[0]}:#{cand_port} (port out of range)")
+      sock.close rescue nil
+      return
+    end
   end
   accept = Base64.encode64(Digest::SHA1.digest(headers["sec-websocket-key"] + GUID)).strip
   sock.write("HTTP/1.1 101 Switching Protocols\r\n" \
@@ -154,6 +169,8 @@ end
 listen = 8080
 target_host = "127.0.0.1"
 target_port = 20017
+ports_lo = 20017
+ports_hi = 20099
 args = ARGV.dup
 until args.empty?
   a = args.shift
@@ -164,13 +181,17 @@ until args.empty?
     h, p = args.shift.split(":")
     target_host = h
     target_port = p.to_i
+  when "--ports"
+    lo, hi = args.shift.split("..")
+    ports_lo = lo.to_i
+    ports_hi = hi.to_i
   end
 end
 
 server = TCPServer.new("0.0.0.0", listen)
-log("listening on #{listen} (ws) -> #{target_host}:#{target_port}")
+log("listening on #{listen} (ws) -> #{target_host}:#{target_port}, dial ports #{ports_lo}..#{ports_hi}")
 loop do
   client = server.accept
   peer = client.peeraddr[3] rescue "?"
-  Thread.new(client) { |c| handle_client(c, peer, target_host, target_port) }
+  Thread.new(client) { |c| handle_client(c, peer, target_host, target_port, ports_lo, ports_hi) }
 end

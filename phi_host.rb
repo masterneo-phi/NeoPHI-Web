@@ -1,15 +1,24 @@
-# phi_host.rb -- NeoPHI web client host for very old servers.
+# phi_host.rb -- NeoPHI web host + transfer gateway for old servers.
 #
-# One file, Ruby standard library only, Ruby 1.8.7 compatible:
-#   * static HTTP server for the web client (dist/web files)
-#   * WebSocket -> TCP bridge to phi_dm (plain ws)
+# One file, Ruby standard library only, Ruby 1.8.7 compatible.
+# A single port serves both:
+#   * static HTTP for the web client (dist/web files)
+#   * WebSocket gateway to phi_dm servers (plain ws)
+#
+# Gateway: the web client connects to ws://<this host>/<dm-host>/<dm-port>
+# and this process dials the DM over raw TCP. That is how server
+# transfers (#ch-srv) to other people's DMs work from a browser:
+# the client only ever talks to this gateway. A plain path "/"
+# connects to the default --target instead.
+# Safety: dialed ports are limited to --ports range (DM ports).
+#
 # Serve the page over http:// so the page may open ws://
 # (an https page cannot). No TLS anywhere: traffic is plain.
 #
 # Usage:
-#   ruby phi_host.rb --root DIR [--http PORT] [--ws PORT]
-#                    [--target HOST:PORT]
-# Defaults: http 8000, ws 8080, target 127.0.0.1:20017.
+#   ruby phi_host.rb --root DIR [--port PORT]
+#                    [--target HOST:PORT] [--ports A..B]
+# Defaults: port 8000, target 127.0.0.1:20017, ports 20017..20099.
 
 require "socket"
 require "digest/sha1"
@@ -33,7 +42,31 @@ def log(msg)
   $stderr.flush
 end
 
-# ---------------- WebSocket bridge ----------------
+# ---------------- shared request head ----------------
+
+# Reads one HTTP request head. Returns
+# [request_line, headers_hash, leftover] or nil.
+def read_head(sock)
+  data = ""
+  until data.include?("\r\n\r\n")
+    chunk = sock.recv(4096)
+    return nil if chunk.nil? || chunk.empty?
+    data += chunk
+    return nil if data.length > 65536
+  end
+  head, leftover = data.split("\r\n\r\n", 2)
+  lines = head.split("\r\n")
+  headers = {}
+  lines[1, lines.length - 1].each do |line|
+    if line.include?(":")
+      k, v = line.split(":", 2)
+      headers[k.strip.downcase] = v.strip
+    end
+  end
+  [lines[0] || "", headers, leftover || ""]
+end
+
+# ---------------- WebSocket ----------------
 
 class WSConn
   def initialize(sock, initial)
@@ -100,32 +133,7 @@ class WSConn
   end
 end
 
-def ws_read_http_request(sock)
-  data = ""
-  until data.include?("\r\n\r\n")
-    chunk = sock.recv(4096)
-    return [nil, ""] if chunk.nil? || chunk.empty?
-    data += chunk
-    return [nil, ""] if data.length > 65536
-  end
-  head, leftover = data.split("\r\n\r\n", 2)
-  headers = {}
-  lines = head.split("\r\n")
-  lines[1, lines.length - 1].each do |line|
-    if line.include?(":")
-      k, v = line.split(":", 2)
-      headers[k.strip.downcase] = v.strip
-    end
-  end
-  [headers, leftover || ""]
-end
-
-def ws_handle_client(sock, target_host, target_port)
-  headers, leftover = ws_read_http_request(sock)
-  if headers.nil? || !headers.key?("sec-websocket-key")
-    sock.close rescue nil
-    return
-  end
+def ws_handle(sock, headers, leftover, target_host, target_port)
   accept = Base64.encode64(Digest::SHA1.digest(headers["sec-websocket-key"] + GUID)).strip
   sock.write("HTTP/1.1 101 Switching Protocols\r\n" \
              "Upgrade: websocket\r\n" \
@@ -133,6 +141,7 @@ def ws_handle_client(sock, target_host, target_port)
              "Sec-WebSocket-Accept: #{accept}\r\n\r\n")
   ws = WSConn.new(sock, leftover)
   tcp = TCPSocket.new(target_host, target_port)
+  log("ws -> #{target_host}:#{target_port}")
   Thread.new do
     begin
       loop do
@@ -161,29 +170,12 @@ def ws_handle_client(sock, target_host, target_port)
   end
 end
 
-def ws_server(listen, target_host, target_port)
-  server = TCPServer.new("0.0.0.0", listen)
-  log("ws bridge on #{listen} -> #{target_host}:#{target_port}")
-  loop do
-    client = server.accept
-    Thread.new(client) { |c| ws_handle_client(c, target_host, target_port) }
-  end
-end
+# ---------------- static HTTP ----------------
 
-# ---------------- Static HTTP server ----------------
-
-def http_handle_client(sock, root)
-  request = ""
-  until request.include?("\r\n")
-    chunk = sock.recv(4096)
-    break if chunk.nil? || chunk.empty?
-    request += chunk
-  end
-  line = request.split("\r\n")[0] || ""
-  method, raw_path = line.split(" ")
+def http_handle(sock, request_line, root)
+  method, raw_path = request_line.split(" ")
   if method != "GET" || raw_path.nil?
     sock.write("HTTP/1.0 405 Method Not Allowed\r\nContent-Length: 0\r\n\r\n")
-    sock.close rescue nil
     return
   end
   path = raw_path.split("?")[0]
@@ -192,12 +184,10 @@ def http_handle_client(sock, root)
   full = File.expand_path(File.join(root, path))
   unless full == root || full.start_with?(root + File::SEPARATOR)
     sock.write("HTTP/1.0 403 Forbidden\r\nContent-Length: 0\r\n\r\n")
-    sock.close rescue nil
     return
   end
   unless File.file?(full)
     sock.write("HTTP/1.0 404 Not Found\r\nContent-Length: 0\r\n\r\n")
-    sock.close rescue nil
     return
   end
   ext = File.extname(full).downcase
@@ -210,43 +200,77 @@ def http_handle_client(sock, root)
       sock.write(chunk)
     end
   end
-  sock.close rescue nil
-end
-
-def http_server(listen, root)
-  server = TCPServer.new("0.0.0.0", listen)
-  log("http on #{listen}, root #{root}")
-  loop do
-    client = server.accept
-    Thread.new(client) { |c| http_handle_client(c, root) }
-  end
 end
 
 # ---------------- main ----------------
 
 root = nil
-http_port = 8000
-ws_port = 8080
+port = 8000
 target_host = "127.0.0.1"
 target_port = 20017
+ports_lo = 20017
+ports_hi = 20099
 args = ARGV.dup
 until args.empty?
   a = args.shift
   case a
   when "--root"   then root = args.shift
-  when "--http"   then http_port = args.shift.to_i
-  when "--ws"     then ws_port = args.shift.to_i
+  when "--port"   then port = args.shift.to_i
   when "--target"
     h, p = args.shift.split(":")
     target_host = h
     target_port = p.to_i
+  when "--ports"
+    lo, hi = args.shift.split("..")
+    ports_lo = lo.to_i
+    ports_hi = hi.to_i
   end
 end
 if root.nil?
-  $stderr.puts("usage: ruby phi_host.rb --root DIR [--http PORT] [--ws PORT] [--target HOST:PORT]")
+  $stderr.puts("usage: ruby phi_host.rb --root DIR [--port PORT] [--target HOST:PORT] [--ports A..B]")
   exit 1
 end
 root = File.expand_path(root)
 
-Thread.new { ws_server(ws_port, target_host, target_port) }
-http_server(http_port, root)
+server = TCPServer.new("0.0.0.0", port)
+log("listening on #{port} (http + ws gateway), root #{root}")
+log("default target #{target_host}:#{target_port}, dial ports #{ports_lo}..#{ports_hi}")
+loop do
+  client = server.accept
+  Thread.new(client) do |sock|
+    begin
+      head = read_head(sock)
+      if head.nil?
+        sock.close rescue nil
+        next
+      end
+      request_line, headers, leftover = head
+      if headers.key?("sec-websocket-key")
+        # Gateway routing: /<dm-host>/<dm-port>, "/" = default.
+        path = (request_line.split(" ")[1] || "/").split("?")[0]
+        parts = path.split("/").reject { |s| s.empty? }
+        th, tp = target_host, target_port
+        if parts.length == 2
+          cand_host = parts[0]
+          cand_port = parts[1].to_i
+          if cand_port >= ports_lo && cand_port <= ports_hi
+            th, tp = cand_host, cand_port
+          else
+            log("rejected dial to #{cand_host}:#{cand_port} (port out of range)")
+            sock.close rescue nil
+            next
+          end
+        end
+        ws_handle(sock, headers, leftover, th, tp)
+      else
+        http_handle(sock, request_line, root)
+      end
+    rescue => e
+      log("error: #{e}")
+    end
+    begin
+      sock.close
+    rescue => e
+    end
+  end
+end
