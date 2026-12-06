@@ -11,14 +11,20 @@
 # the client only ever talks to this gateway. A plain path "/"
 # connects to the default --target instead.
 # Safety: dialed ports are limited to --ports range (DM ports).
+# --hosts a,b,c additionally limits dialed hosts (public bridge);
+# omitted = any host, which server transfers (#ch-srv) rely on.
+# --bind ADDR limits the listen address (e.g. 127.0.0.1 behind
+# a TLS reverse proxy); omitted = 0.0.0.0 as before.
 #
 # Serve the page over http:// so the page may open ws://
 # (an https page cannot). No TLS anywhere: traffic is plain.
 #
 # Usage:
-#   ruby phi_host.rb --root DIR [--port PORT]
+#   ruby phi_host.rb --root DIR [--port PORT] [--bind ADDR]
 #                    [--target HOST:PORT] [--ports A..B]
-# Defaults: port 8000, target 127.0.0.1:20017, ports 20017..20099.
+#                    [--hosts HOST,HOST,...]
+# Defaults: port 8000, bind 0.0.0.0, target 127.0.0.1:20017,
+# ports 20017..20099, hosts unrestricted.
 
 require "socket"
 require "thread"
@@ -208,6 +214,8 @@ end
 
 root = nil
 port = 8000
+bind_addr = "0.0.0.0"
+hosts = nil
 target_host = "127.0.0.1"
 target_port = 20017
 ports_lo = 20017
@@ -218,6 +226,9 @@ until args.empty?
   case a
   when "--root"   then root = args.shift
   when "--port"   then port = args.shift.to_i
+  when "--bind"   then bind_addr = args.shift
+  when "--hosts"
+    hosts = (args.shift || "").split(",").map { |h| h.strip.downcase.sub(/\.\z/, "") }
   when "--target"
     h, p = args.shift.split(":")
     target_host = h
@@ -229,14 +240,15 @@ until args.empty?
   end
 end
 if root.nil?
-  $stderr.puts("usage: ruby phi_host.rb --root DIR [--port PORT] [--target HOST:PORT] [--ports A..B]")
+  $stderr.puts("usage: ruby phi_host.rb --root DIR [--port PORT] [--bind ADDR] [--target HOST:PORT] [--ports A..B] [--hosts HOST,HOST,...]")
   exit 1
 end
 root = File.expand_path(root)
 
-server = TCPServer.new("0.0.0.0", port)
-log("listening on #{port} (http + ws gateway), root #{root}")
+server = TCPServer.new(bind_addr, port)
+log("listening on #{bind_addr}:#{port} (http + ws gateway), root #{root}")
 log("default target #{target_host}:#{target_port}, dial ports #{ports_lo}..#{ports_hi}")
+log("dial hosts: #{(hosts.nil? ? 'any' : hosts.join(','))}")
 loop do
   client = server.accept
   Thread.new(client) do |sock|
@@ -255,10 +267,11 @@ loop do
         if parts.length == 2
           cand_host = parts[0]
           cand_port = parts[1].to_i
-          if cand_port >= ports_lo && cand_port <= ports_hi
+          if cand_port >= ports_lo && cand_port <= ports_hi &&
+             (hosts.nil? || hosts.include?(cand_host.downcase.sub(/\.\z/, "")))
             th, tp = cand_host, cand_port
           else
-            log("rejected dial to #{cand_host}:#{cand_port} (port out of range)")
+            log("rejected dial to #{cand_host}:#{cand_port} (port out of range or host not allowed)")
             sock.close rescue nil
             next
           end
