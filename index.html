@@ -11,6 +11,7 @@
     return ctx;
   }
   try { var opr = Orig.prototype.createScriptProcessor; Orig.prototype.createScriptProcessor = function (bs, ni, no) { var nd = opr.call(this, bs, ni, no); window.__phiSPCalls = (window.__phiSPCalls || 0) + 1; try { var an = this.createAnalyser(); an.fftSize = 512; nd.connect(an); window.__phiSPAn = an; } catch (e) {} return nd; }; } catch (e) {}
+  try { var OAWN = window.AudioWorkletNode; if (OAWN) { var WAWN = function (c, n, o) { var nd = new OAWN(c, n, o); try { if (n === 'godot-processor') { var an = c.createAnalyser(); an.fftSize = 512; nd.connect(an); window.__phiWkAn = an; } } catch (e) {} return nd; }; WAWN.prototype = OAWN.prototype; window.AudioWorkletNode = WAWN; } } catch (e) {}
   Wrapped.prototype = Orig.prototype;
   if (window.AudioContext) window.AudioContext = Wrapped;
   if (window.webkitAudioContext) window.webkitAudioContext = Wrapped;
@@ -21,7 +22,8 @@
     var drv = '-'; try { if (window.GodotAudio) drv = GodotAudio.driver === window.GodotAudioWorklet ? 'WK' : (GodotAudio.driver === window.GodotAudioScript ? 'SP' : '?'); } catch (e) {}
     var wkn = '?'; try { wkn = (window.GodotAudioWorklet && GodotAudioWorklet.worklet) ? 'on' : 'null'; } catch (e) {}
     var an2 = window.__phiSPAn; if (an2) { try { var ab = new Uint8Array(an2.fftSize); an2.getByteTimeDomainData(ab); var mx = 0; for (var ii = 0; ii < ab.length; ii++) { var dd = ab[ii] - 128; if (dd < 0) dd = -dd; if (dd > mx) mx = dd; } var pk = mx / 128; if (pk > (window.__phiOutMax || 0)) window.__phiOutMax = pk; } catch (e) {} }
-    if (b) b.textContent = 'CTX: ' + (c ? (c.state + ' @' + c.sampleRate) : 'none') + (window.__phiMaxStall ? ' STALL ' + window.__phiMaxStall : '') + ' SP:' + ((window.GodotAudioScript && GodotAudioScript.script) ? 'on' : 'null') + (window.__phiSPReq ? ' REQ' + window.__phiSPReq : '') + ' DRV:' + drv + ' WKn:' + wkn + ' OUT:' + (window.__phiOutMax ? window.__phiOutMax.toFixed(2) : '-') + ' CSP:' + (c ? typeof c.createScriptProcessor : '-') + ' AW:' + (c ? typeof c.audioWorklet : '-') + ' SPC:' + (window.__phiSPCalls || 0) + ' VP:' + window.innerWidth + 'x' + window.innerHeight;
+    var an3 = window.__phiWkAn; if (an3) { try { var ab3 = new Uint8Array(an3.fftSize); an3.getByteTimeDomainData(ab3); var mx3 = 0; for (var jj = 0; jj < ab3.length; jj++) { var dd3 = ab3[jj] - 128; if (dd3 < 0) dd3 = -dd3; if (dd3 > mx3) mx3 = dd3; } var pk3 = mx3 / 128; if (pk3 > (window.__phiWkMax || 0)) window.__phiWkMax = pk3; } catch (e) {} }
+    if (b) b.textContent = 'CTX: ' + (c ? (c.state + ' @' + c.sampleRate) : 'none') + (window.__phiMaxStall ? ' STALL ' + window.__phiMaxStall : '') + ' SP:' + ((window.GodotAudioScript && GodotAudioScript.script) ? 'on' : 'null') + (window.__phiSPReq ? ' REQ' + window.__phiSPReq : '') + ' DRV:' + drv + ' WKn:' + wkn + ' OUT:' + (window.__phiOutMax ? window.__phiOutMax.toFixed(2) : '-') + ' WK:' + (window.__phiWkMax ? window.__phiWkMax.toFixed(2) : '-') + ' CSP:' + (c ? typeof c.createScriptProcessor : '-') + ' AW:' + (c ? typeof c.audioWorklet : '-') + ' SPC:' + (window.__phiSPCalls || 0) + ' VP:' + window.innerWidth + 'x' + window.innerHeight;
   }
   var lastTick = Date.now();
   setInterval(function () {
@@ -29,9 +31,8 @@
     if (gap > 3000) {
       var s = (gap / 1000).toFixed(1) + 's';
       if (!window.__phiMaxStall || gap > window.__phiMaxStallMs) { window.__phiMaxStall = s; window.__phiMaxStallMs = gap; }
-      var b = document.getElementById('phi-ctx-badge');
-      if (b && b.textContent.indexOf('STALL') < 0) b.textContent += ' STALL ' + window.__phiMaxStall;
     }
+    kick();
   }, 250);
   document.addEventListener('DOMContentLoaded', function () {
     var b = document.createElement('div');
@@ -157,7 +158,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":62559416,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":65231472,"index.wasm":39509339},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4,"serviceWorker":"index.service.worker.js"};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
